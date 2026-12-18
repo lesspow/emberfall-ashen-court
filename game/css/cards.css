@@ -117,6 +117,6 @@
   60%{opacity:1; transform:translateY(3px) scale(.98)}to{transform:none}}
 .player-hand .card.just-drawn{animation:card-draw .55s cubic-bezier(.2,1.5,.4,1);}
 @keyframes card-draw{from{opacity:0; transform:translate(120px,-70px) rotate(16deg) scale(.7)}}
-.title-cards .card{width:130px; height:176px; margin:0 -8px; pointer-events:none;}
-.title-cards .card .art{height:68px;}
+.title-cards .card{width:108px; height:144px; margin:0 -8px; pointer-events:none;}
+.title-cards .card .art{height:56px;}
 body.shot-mode *{animation-duration:.01s !important; transition-duration:.01s !important;}
