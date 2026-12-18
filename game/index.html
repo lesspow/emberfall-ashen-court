@@ -21,19 +21,26 @@
     <p class="game-subtitle">DUEL OF THE ASHEN COURT</p>
     <p class="title-flavour">Three lanes. Four suits. One throne of cinders.<br>
       Summon creatures onto matching lanes to wake their <b>Resonance</b>,<br>
-      kindle spare cards into energy, and burn the Warden's court to ash.</p>
+      kindle spare cards into energy, and climb the Court Ladder to the Warden.</p>
+    <div class="feature-strip">49 CARDS · 4 SUITS · 11 KEYWORDS · 6 RIVALS · 8 COMBOS · 9 BOONS · 4 WEATHERS · 12 FEATS</div>
     <div class="title-cards" id="title-cards" aria-hidden="true"></div>
     <div class="difficulty-row" role="group" aria-label="Difficulty">
-      <button class="diff-btn" data-diff="squire">♟ SQUIRE<small>Warden · 24 HP · gentle</small></button>
-      <button class="diff-btn selected" data-diff="knight">♞ KNIGHT<small>Warden · 27 HP · cunning</small></button>
-      <button class="diff-btn" data-diff="warden">♜ WARDEN<small>Warden · 31 HP · ruthless</small></button>
+      <button class="diff-btn" data-diff="squire">♟ SQUIRE<small>Rival · 19 HP · gentle</small></button>
+      <button class="diff-btn selected" data-diff="knight">♞ KNIGHT<small>Rival · 22 HP · cunning</small></button>
+      <button class="diff-btn" data-diff="warden">♜ WARDEN<small>Rival · 27 HP · ruthless</small></button>
     </div>
-    <button id="start-btn" class="big-btn">⚔ &nbsp;ENTER THE COURT&nbsp; ⚔</button>
+    <div class="rival-label">THE COURT LADDER — CHOOSE YOUR RIVAL</div>
+    <div class="rival-row" id="rival-row" role="group" aria-label="Rival"></div>
+    <div class="title-actions">
+      <button id="start-btn" class="big-btn">⚔ &nbsp;ENTER THE COURT&nbsp; ⚔</button>
+      <button id="collection-btn" class="big-btn ghost small-btn">🃏 COLLECTION · 49</button>
+    </div>
+    <div id="title-feats" class="title-feats"></div>
     <div class="howto">
       <div><b>1 · SUMMON</b><span>Click a card, then a glowing lane.<br>Matching suit = <em>+1/+1 Resonance</em>.</span></div>
       <div><b>2 · STRIKE</b><span>Click a ready creature to attack<br>its lane — or the Warden beyond.</span></div>
       <div><b>3 · KINDLE</b><span>Burn a spare card for +1 energy.<br>Two of a suit in a turn draws a card.</span></div>
-      <div><b>KEYS</b><span><kbd>1–7</kbd> card · <kbd>Q W E</kbd> lane · <kbd>Space</kbd> end turn<br><kbd>X</kbd> kindle · <kbd>H</kbd> brace · <kbd>M</kbd> mute</span></div>
+      <div><b>KEYS</b><span><kbd>1–7</kbd> card · <kbd>Q W E</kbd> lane · <kbd>Space</kbd> end turn<br><kbd>X</kbd> kindle · <kbd>H</kbd> brace · <kbd>R</kbd> mulligan · <kbd>M</kbd> mute</span></div>
     </div>
   </section>
 
@@ -52,6 +59,12 @@
         <div class="rail-head">✦ RESONANCE</div>
         <div id="resonance-pips"></div>
         <div class="rail-note" id="resonance-note">Play 2 cards of one suit in a turn: draw 1, mend 1.</div>
+      </div>
+      <div class="rail-box" id="weather-box">
+        <div class="rail-head">COURT WEATHER</div>
+        <div id="weather-name">🌋 ASHFALL</div>
+        <div class="rail-note" id="weather-text"></div>
+        <div id="boon-chip"></div>
       </div>
       <div class="rail-box" id="lanes-legend">
         <div class="rail-head">THE THREE LANES</div>
@@ -84,10 +97,11 @@
       </div>
       <div class="turn-box">
         <div id="turn-label">ROUND 1 · YOUR TURN</div>
-        <div id="deck-labels">Your deck <b id="player-deck">20</b> · Warden deck <b id="enemy-deck">20</b></div>
+        <div id="deck-labels">Your deck <b id="player-deck">20</b> · Rival deck <b id="enemy-deck">20</b></div>
       </div>
       <button id="end-turn-btn" class="big-btn small">END TURN ⏎</button>
       <button id="kindle-btn" class="rail-btn wide">🔥 Kindle a card <kbd>X</kbd><small>burn 1 card → +1 energy (once a turn)</small></button>
+      <button id="mulligan-btn" class="rail-btn wide">↻ Mulligan <kbd>R</kbd><small>shuffle your opening hand back (round 1, once)</small></button>
       <div class="rail-box grow" id="log-box">
         <div class="rail-head">COURT CHRONICLE</div>
         <ol id="battle-log"></ol>
@@ -103,10 +117,22 @@
     <p id="end-flavour">The Ashen Court kneels. The embers are yours.</p>
     <div id="end-stars">★★★</div>
     <div id="end-stats"></div>
+    <div id="end-feats"></div>
     <div class="end-buttons">
       <button id="again-btn" class="big-btn">⚔ &nbsp;DUEL AGAIN</button>
       <button id="menu-btn" class="big-btn ghost">TITLE SCREEN</button>
     </div>
+  </section>
+  <section id="boon-screen" class="screen hidden overlay-screen">
+    <h2 class="overlay-title">✦ DRAFT A BOON ✦</h2>
+    <p class="overlay-sub" id="boon-sub">One blessing for the duel ahead. Choose wisely.</p>
+    <div class="boon-row" id="boon-row"></div>
+  </section>
+  <section id="collection-screen" class="screen hidden overlay-screen">
+    <h2 class="overlay-title">🃏 THE COURT COLLECTION · 49 CARDS</h2>
+    <p class="overlay-sub">Four suits · eleven keywords · every card below is in the 36-card court decks.</p>
+    <div id="collection-grid"></div>
+    <button id="collection-close" class="big-btn ghost">← BACK TO THE COURT</button>
   </section>
   <div id="floaters" aria-hidden="true"></div>
   <div id="tooltip" class="hidden"></div>
