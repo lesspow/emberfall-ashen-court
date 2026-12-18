@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBERFALL — Duel of the Ashen Court</title>
+<link rel="stylesheet" href="css/table.css">
+<link rel="stylesheet" href="css/cards.css">
+<link rel="stylesheet" href="css/screens.css">
+</head>
+<body>
+<canvas id="ember-canvas" aria-hidden="true"></canvas>
+<div id="stage">
+  <!-- ======================= TITLE ======================= -->
+  <section id="title-screen" class="screen">
+    <div class="title-suits" aria-hidden="true">
+      <span class="suit-orb ember">◆</span><span class="suit-orb tide">●</span>
+      <span class="suit-orb thorn">▲</span><span class="suit-orb star">★</span>
+    </div>
+    <h1 class="game-title">EMBER<span>FALL</span></h1>
+    <p class="game-subtitle">DUEL OF THE ASHEN COURT</p>
+    <p class="title-flavour">Three lanes. Four suits. One throne of cinders.<br>
+      Summon creatures onto matching lanes to wake their <b>Resonance</b>,<br>
+      kindle spare cards into energy, and burn the Warden's court to ash.</p>
+    <div class="title-cards" id="title-cards" aria-hidden="true"></div>
+    <div class="difficulty-row" role="group" aria-label="Difficulty">
+      <button class="diff-btn" data-diff="squire">♟ SQUIRE<small>Warden · 24 HP · gentle</small></button>
+      <button class="diff-btn selected" data-diff="knight">♞ KNIGHT<small>Warden · 27 HP · cunning</small></button>
+      <button class="diff-btn" data-diff="warden">♜ WARDEN<small>Warden · 31 HP · ruthless</small></button>
+    </div>
+    <button id="start-btn" class="big-btn">⚔ &nbsp;ENTER THE COURT&nbsp; ⚔</button>
+    <div class="howto">
+      <div><b>1 · SUMMON</b><span>Click a card, then a glowing lane.<br>Matching suit = <em>+1/+1 Resonance</em>.</span></div>
+      <div><b>2 · STRIKE</b><span>Click a ready creature to attack<br>its lane — or the Warden beyond.</span></div>
+      <div><b>3 · KINDLE</b><span>Burn a spare card for +1 energy.<br>Two of a suit in a turn draws a card.</span></div>
+      <div><b>KEYS</b><span><kbd>1–7</kbd> card · <kbd>Q W E</kbd> lane · <kbd>Space</kbd> end turn<br><kbd>X</kbd> kindle · <kbd>H</kbd> brace · <kbd>M</kbd> mute</span></div>
+    </div>
+  </section>
+
+  <!-- ======================= TABLE ======================= -->
+  <section id="table-screen" class="screen hidden">
+    <aside id="left-rail">
+      <div class="hero-card enemy" id="enemy-hero">
+        <div class="hero-portrait warden-face" aria-hidden="true"><span>♜</span></div>
+        <div class="hero-name">THE ASHEN WARDEN</div>
+        <div class="hero-title" id="enemy-diff-label">Knight of the Court</div>
+        <div class="hp-row"><span class="hp-heart">♥</span><span class="hp-num" id="enemy-hp">30</span>
+          <div class="hp-bar"><div id="enemy-hp-fill"></div></div></div>
+        <div class="intent" id="enemy-intent">Intent: <b>—</b></div>
+      </div>
+      <div class="rail-box" id="resonance-box">
+        <div class="rail-head">✦ RESONANCE</div>
+        <div id="resonance-pips"></div>
+        <div class="rail-note" id="resonance-note">Play 2 cards of one suit in a turn: draw 1, mend 1.</div>
+      </div>
+      <div class="rail-box" id="lanes-legend">
+        <div class="rail-head">THE THREE LANES</div>
+        <div class="legend-row"><span class="suit-dot ember">◆</span> Ember lane <em>flame wakes here</em></div>
+        <div class="legend-row"><span class="suit-dot tide">●</span> Tide lane <em>water wakes here</em></div>
+        <div class="legend-row"><span class="suit-dot thorn">▲</span> Thorn lane <em>wilds wake here</em></div>
+        <div class="legend-row"><span class="suit-dot star">★</span> Star cards <em>wake in any lane</em></div>
+      </div>
+      <button id="mute-btn" class="rail-btn">♪ Sound on <kbd>M</kbd></button>
+      <button id="restart-btn" class="rail-btn">↻ New duel</button>
+    </aside>
+
+    <main id="board">
+      <div id="board-title">⚔ EMBERFALL <span>· DUEL OF THE ASHEN COURT</span></div>
+      <div id="enemy-hand" class="hand-row enemy-hand" aria-label="Opponent hand"></div>
+      <div id="lanes"></div>
+      <div id="banner" class="hidden"></div>
+      <div id="player-hand" class="hand-row player-hand" aria-label="Your hand"></div>
+    </main>
+
+    <aside id="right-rail">
+      <div class="hero-card player" id="player-hero">
+        <div class="hero-portrait ember-face" aria-hidden="true"><span>♞</span></div>
+        <div class="hero-name">YOU · EMBER KNIGHT</div>
+        <div class="hero-title">Challenger of the Court</div>
+        <div class="hp-row"><span class="hp-heart">♥</span><span class="hp-num" id="player-hp">30</span>
+          <div class="hp-bar"><div id="player-hp-fill"></div></div></div>
+        <div class="energy-row"><span class="energy-label">ENERGY</span><span id="energy-pips"></span>
+          <span id="energy-num">1/1</span></div>
+      </div>
+      <div class="turn-box">
+        <div id="turn-label">ROUND 1 · YOUR TURN</div>
+        <div id="deck-labels">Your deck <b id="player-deck">20</b> · Warden deck <b id="enemy-deck">20</b></div>
+      </div>
+      <button id="end-turn-btn" class="big-btn small">END TURN ⏎</button>
+      <button id="kindle-btn" class="rail-btn wide">🔥 Kindle a card <kbd>X</kbd><small>burn 1 card → +1 energy (once a turn)</small></button>
+      <div class="rail-box grow" id="log-box">
+        <div class="rail-head">COURT CHRONICLE</div>
+        <ol id="battle-log"></ol>
+      </div>
+      <div id="hint-bar">Pick a card from your hand.</div>
+    </aside>
+  </section>
+
+  <!-- ======================= END ======================= -->
+  <section id="end-screen" class="screen hidden">
+    <div id="end-emblem">♛</div>
+    <h2 id="end-title">VICTORY</h2>
+    <p id="end-flavour">The Ashen Court kneels. The embers are yours.</p>
+    <div id="end-stars">★★★</div>
+    <div id="end-stats"></div>
+    <div class="end-buttons">
+      <button id="again-btn" class="big-btn">⚔ &nbsp;DUEL AGAIN</button>
+      <button id="menu-btn" class="big-btn ghost">TITLE SCREEN</button>
+    </div>
+  </section>
+  <div id="floaters" aria-hidden="true"></div>
+  <div id="tooltip" class="hidden"></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
