@@ -45,6 +45,7 @@ export function bindInput(handlers) {
     else if (key === "h") handlers.onBraceKey();
     else if (key === "arrowleft" || key === "a") handlers.onFocusMove(-1);
     else if (key === "arrowright" || key === "d") handlers.onFocusMove(1);
+    else if (key === "r") handlers.onMulligan();
     else if (key === "m") handlers.onMute();
     else if (key === "escape") handlers.onCancel();
   });

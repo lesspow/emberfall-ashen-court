@@ -1,8 +1,9 @@
 // EMBERFALL — Duel of the Ashen Court. Main controller: screens, player
 // actions, the Warden's animated turn, event presentation, win/loss flow.
-import { CARD_BY_ID, LANES, SUITS } from "./cards.js";
-import { attack, brace, canAttack, castSpell, defOf, drainEvents, endTurn,
-         kindle, newGame, playCreature, victoryStars } from "./state.js";
+import { CARD_BY_ID, CARD_POOL, LANES, SUITS } from "./cards.js";
+import { BOONS, FEATS, RIVALS, earnedFeats } from "./court.js";
+import { NO_TARGET_SPELLS, attack, brace, canAttack, castSpell, defOf, drainEvents,
+         endTurn, kindle, mulligan, newGame, playCreature, victoryStars } from "./state.js";
 import { nextAiAction } from "./ai.js";
 import { cardElement, clearLog, creatureElement, heroElement, logLine,
          renderAll, setHint, showBanner, showScreen, slotElement } from "./render.js";
@@ -15,6 +16,12 @@ const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 let state = null;
 let difficulty = "knight";
+let rivalId = "ashen-warden";
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+                       catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} },
+};
 const ui = { selectedUid: null, kindleMode: false, busy: false, focusLane: 1, justDrawn: new Set() };
 
 function refresh(hint) {
@@ -93,6 +100,31 @@ function present(events) {
       sfx.resonance();
       showBanner(`${SUITS[e.suit].glyph} RESONANCE PAIR ${SUITS[e.suit].glyph}`, 900);
       logLine(`${SUITS[e.suit].name} resonance: draw a card, mend 1.`, foe ? "foe" : "good");
+    } else if (e.type === "combo") {
+      sfx.resonance();
+      showBanner(`${e.glyph} ${e.name.toUpperCase()} ${e.glyph}`, 1000);
+      logLine(`Combo — ${e.name}!`, "good");
+    } else if (e.type === "dominion") {
+      logLine(foe ? "The rival holds all three lanes — Dominion +1 energy."
+                  : "Court Dominion! All three lanes yours: +1 energy.", foe ? "foe" : "good");
+    } else if (e.type === "echo") {
+      logLine(`${e.name} echoes — ${foe ? "the rival draws" : "you draw"} a card.`, foe ? "foe" : "good");
+    } else if (e.type === "pierce") {
+      floater(`PIERCE -${e.amount}`, heroElement(foe ? "player" : "enemy"), "info");
+      logLine(`${e.name} pierces through for ${e.amount}.`, foe ? "bad" : "good");
+    } else if (e.type === "freeze") {
+      floater("❄ FROZEN", slotElement(e.side, e.lane), "info");
+      logLine(`${e.name} is frozen and will skip its attack.`, e.side === "enemy" ? "good" : "bad");
+    } else if (e.type === "frozen-skip") {
+      logLine(`${e.name} thaws, having missed its strike.`);
+    } else if (e.type === "regen") {
+      floater(`+${e.amount} ♥`, slotElement(e.side, e.lane), "heal");
+    } else if (e.type === "weather") {
+      showBanner(`${e.name}`, 900);
+      logLine(`Ashfall: both heroes take 1 damage.`, "bad");
+    } else if (e.type === "mulligan") {
+      sfx.draw();
+      logLine(`You mulligan — ${e.count} fresh cards.`, "good");
     } else if (e.type === "burn") {
       logLine(`${e.name} burns away — hand full.`, "bad");
     }
@@ -122,7 +154,7 @@ async function onHandCard(uid) {
   if (!card) return;
   const def = defOf(card);
   if (ui.selectedUid === uid && def.kind === "spell"
-      && ["heal-draw", "damage-all-enemy"].includes(def.effect)) {
+      && NO_TARGET_SPELLS.includes(def.effect)) {
     await commit(() => castSpell(state, "player", uid, null), 420);
     return;
   }
@@ -132,7 +164,7 @@ async function onHandCard(uid) {
     return refresh(`Not enough energy for ${def.name} (cost ${def.cost}). Kindle a spare card with X, or end the turn.`);
   refresh(def.kind === "creature"
     ? `${def.name}: click a glowing lane to summon${def.suit === "star" ? " — Star wakes anywhere (+1/+1)" : ` — the ${SUITS[def.suit].name} lane grants Resonance +1/+1`}.`
-    : ["heal-draw", "damage-all-enemy"].includes(def.effect)
+    : NO_TARGET_SPELLS.includes(def.effect)
       ? `${def.name}: click the card again (or press Enter) to cast.`
       : `${def.name}: click a ◎ target lane to cast.`);
 }
@@ -218,24 +250,81 @@ function showEnd() {
     [s.damageDealt, "DAMAGE DEALT"],
     [s.slain, "CREATURES SLAIN"],
     [s.resonance, "RESONANCE PAIRS"],
+    [s.combos, "COMBOS SUNG"],
   ].map(([v, label]) => `<div class="end-stat"><b>${v}</b><span>${label}</span></div>`).join("");
+  const feats = earnedFeats(state);
+  const owned = new Set(store.get("emberfall-feats", []));
+  feats.forEach(f => owned.add(f.id));
+  store.set("emberfall-feats", [...owned]);
+  if (won) {
+    const crowns = store.get("emberfall-crowns", {});
+    crowns[state.rival.id] = (crowns[state.rival.id] || 0) + 1;
+    store.set("emberfall-crowns", crowns);
+  }
+  $("end-feats").innerHTML = feats.length
+    ? feats.map(f => `<span class="feat-chip" title="${f.text}">${f.glyph} ${f.name}</span>`).join("")
+    : "";
+  $("end-flavour").textContent += ` Feats held: ${owned.size}/${FEATS.length}.`;
   if (won) { sfx.win(); celebrate(); } else sfx.lose();
 }
-function startDuel(seed = seedFromQuery()) {
-  state = newGame({ seed, difficulty });
+function startDuel(seed = seedFromQuery(), boonId = null) {
+  state = newGame({ seed, difficulty, rivalId, boonId });
   ui.selectedUid = null; ui.kindleMode = false; ui.busy = false; ui.focusLane = 1;
   clearLog();
   drainEvents(state);
   showScreen("table-screen");
-  logLine(`The duel begins. The Warden (${state.diff.label}) holds ${state.heroes.enemy.maxHp} health.`);
+  logLine(`The duel begins. ${state.rival.name}, ${state.rival.title}, holds ${state.heroes.enemy.maxHp} health.`);
+  logLine(state.rival.passiveText);
+  if (state.boon) logLine(`Your boon: ${state.boon.name} — ${state.boon.text}`, "good");
   logLine("Summon onto matching lanes for Resonance +1/+1.");
   refresh("Your move: summon a creature onto its matching lane for Resonance +1/+1.");
   showBanner("⚔ DUEL BEGIN ⚔", 1000);
 }
+function buildRivalRow() {
+  const host = $("rival-row");
+  const crowns = store.get("emberfall-crowns", {});
+  host.innerHTML = "";
+  for (const rival of RIVALS) {
+    const btn = document.createElement("button");
+    btn.className = "rival-btn" + (rival.id === rivalId ? " selected" : "");
+    btn.innerHTML = `<span class="r-crown">${crowns[rival.id] ? "♛ defeated ×" + crowns[rival.id] : ""}</span>
+      <span class="r-glyph">${rival.glyph}</span>
+      <span class="r-name">${rival.name}</span>
+      <span class="r-title">${rival.title}</span>
+      <span class="r-passive">${rival.passiveText}</span>`;
+    btn.addEventListener("click", () => { rivalId = rival.id; sfx.click(); buildRivalRow(); });
+    host.appendChild(btn);
+  }
+  const owned = store.get("emberfall-feats", []);
+  $("title-feats").textContent =
+    `FEATS HELD ${owned.length}/${FEATS.length} · RIVALS DEFEATED ${Object.keys(crowns).length}/${RIVALS.length}`;
+}
+function draftBoon() {
+  const picks = [...BOONS].sort(() => Math.random() - 0.5).slice(0, 3);
+  const rival = RIVALS.find(r => r.id === rivalId);
+  $("boon-sub").textContent =
+    `One blessing for the duel against ${rival.name}, ${rival.title}. Choose wisely.`;
+  const host = $("boon-row");
+  host.innerHTML = "";
+  for (const boon of picks) {
+    const card = document.createElement("button");
+    card.className = "boon-card";
+    card.innerHTML = `<span class="b-glyph">${boon.glyph}</span>
+      <span class="b-name">${boon.name}</span><span class="b-text">${boon.text}</span>`;
+    card.addEventListener("click", () => { sfx.turn(); startDuel(seedFromQuery(), boon.id); });
+    host.appendChild(card);
+  }
+  showScreen("boon-screen");
+}
+function buildCollection() {
+  const host = $("collection-grid");
+  host.innerHTML = "";
+  for (const def of CARD_POOL) host.appendChild(cardElement(def));
+}
 function buildTitleCards() {
   const host = $("title-cards");
   host.innerHTML = "";
-  for (const id of ["phoenix-herald", "abyss-leviathan", "elder-treant", "ashen-dragon"])
+  for (const id of ["thorn-queen", "abyss-leviathan", "eclipse-knight", "ashen-dragon"])
     host.appendChild(cardElement(CARD_BY_ID[id]));
 }
 function bindUi() {
@@ -246,10 +335,15 @@ function bindUi() {
       sfx.click();
     });
   });
-  $("start-btn").addEventListener("click", () => { sfx.turn(); startDuel(); });
-  $("again-btn").addEventListener("click", () => startDuel());
-  $("menu-btn").addEventListener("click", () => { buildTitleCards(); showScreen("title-screen"); });
-  $("restart-btn").addEventListener("click", () => { if (state && !ui.busy) startDuel(); });
+  $("start-btn").addEventListener("click", () => { sfx.turn(); draftBoon(); });
+  $("again-btn").addEventListener("click", () => draftBoon());
+  $("menu-btn").addEventListener("click", () => {
+    buildTitleCards(); buildRivalRow(); showScreen("title-screen"); });
+  $("restart-btn").addEventListener("click", () => { if (state && !ui.busy) draftBoon(); });
+  $("collection-btn").addEventListener("click", () => {
+    buildCollection(); showScreen("collection-screen"); });
+  $("collection-close").addEventListener("click", () => showScreen("title-screen"));
+  $("mulligan-btn").addEventListener("click", () => handlers.onMulligan());
   $("end-turn-btn").addEventListener("click", onEndTurn);
   $("kindle-btn").addEventListener("click", () => handlers.onKindleToggle());
   $("mute-btn").addEventListener("click", () => handlers.onMute());
@@ -273,10 +367,10 @@ const handlers = {
   },
   onConfirm() {
     if (!state) return;
-    if ($("title-screen").classList.contains("hidden") === false) return startDuel();
+    if ($("title-screen").classList.contains("hidden") === false) return draftBoon();
     const card = selectedCard();
     if (card && defOf(card).kind === "spell"
-        && ["heal-draw", "damage-all-enemy"].includes(defOf(card).effect))
+        && NO_TARGET_SPELLS.includes(defOf(card).effect))
       return onHandCard(card.uid);
     onEndTurn();
   },
@@ -288,6 +382,10 @@ const handlers = {
                           : defaultHint());
   },
   onBraceKey() { onBrace(ui.focusLane); },
+  async onMulligan() {
+    if (!state || state.turn !== "player" || ui.busy || state.winner) return;
+    await commit(() => mulligan(state), 320);
+  },
   onFocusMove(dir) {
     ui.focusLane = Math.max(0, Math.min(2, ui.focusLane + dir));
     if (state) refresh();
@@ -313,6 +411,7 @@ const handlers = {
 initFx();
 fitStageToWindow();
 buildTitleCards();
+buildRivalRow();
 bindUi();
 bindInput(handlers);
 const shot = new URLSearchParams(location.search).get("shot");

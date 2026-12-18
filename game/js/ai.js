@@ -14,6 +14,9 @@ function creatureValue(def) {
   if (def.kw.includes("rush")) v += 0.8;
   if (def.kw.includes("draw")) v += 1.2;
   if (def.kw.includes("rally")) v += 1.0;
+  if (def.kw.includes("pierce")) v += 0.9;
+  if (def.kw.includes("regen")) v += 0.9;
+  if (def.kw.includes("echo")) v += 0.9;
   if (def.blast) v += def.blast * 0.9;
   return v;
 }
@@ -55,6 +58,26 @@ function spellOptions(state) {
         if (c && c.atk >= 3 && canCastSpell(state, SIDE, card, lane))
           out.push({ kind: "spell", uid: card.uid, lane, score: 2.5 + c.atk * 0.7 });
       }
+    } else if (def.effect === "freeze-lane") {
+      for (let lane = 0; lane < 3; lane++) {
+        const c = state.board[FOE][lane];
+        if (c && c.ready && c.atk >= 3 && canCastSpell(state, SIDE, card, lane))
+          out.push({ kind: "spell", uid: card.uid, lane, score: 2.2 + c.atk * 0.8 });
+      }
+    } else if (def.effect === "burn-draw") {
+      out.push({ kind: "spell", uid: card.uid, lane: null,
+        score: state.heroes[FOE].hp <= def.amount ? 99 : 3.2 });
+    } else if (def.effect === "draw-two") {
+      if (hero.hand.length <= 5)
+        out.push({ kind: "spell", uid: card.uid, lane: null, score: 3.0 });
+    } else if (def.effect === "heal-court") {
+      const wounded = state.board[SIDE].filter(c => c && c.hp < c.maxHp).length;
+      if (wounded >= 2 || hero.hp <= hero.maxHp - 8)
+        out.push({ kind: "spell", uid: card.uid, lane: null, score: 2.6 + wounded });
+    } else if (def.effect === "buff-all") {
+      const mine = state.board[SIDE].filter(Boolean).length;
+      if (mine >= 2)
+        out.push({ kind: "spell", uid: card.uid, lane: null, score: 2.4 + mine * 1.1 });
     } else if (def.effect === "buff-lane") {
       for (let lane = 0; lane < 3; lane++) {
         const c = state.board[SIDE][lane];

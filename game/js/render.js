@@ -37,7 +37,13 @@ function renderHeroes(state) {
     $(`${side}-deck`).textContent = hero.deck.length;
   }
   $("enemy-intent").innerHTML = `Intent: <b>${enemyIntent(state)}</b>`;
-  $("enemy-diff-label").textContent = state.diff.label;
+  $("enemy-diff-label").textContent = `${state.rival.title} · ${state.diff.label}`;
+  document.querySelector("#enemy-hero .hero-name").textContent = state.rival.name;
+  document.querySelector("#enemy-hero .hero-portrait span").textContent = state.rival.glyph;
+  $("weather-name").textContent = `${state.weather.glyph} ${state.weather.name} · ROUND ${state.round}`;
+  $("weather-text").textContent = state.weather.text;
+  $("boon-chip").textContent = state.boon
+    ? `✦ BOON · ${state.boon.glyph} ${state.boon.name} — ${state.boon.text}` : "";
   const hero = state.heroes.player;
   const pips = $("energy-pips");
   pips.innerHTML = "";
@@ -91,6 +97,8 @@ function renderLanes(state, ui) {
         el.dataset.uid = creature.uid;
         if (creature.aegis) el.insertAdjacentHTML("beforeend", `<div class="aegis-ring"></div>`);
         if (side === "player" && canAttack(state, "player", lane) && !ui.busy) el.classList.add("ready");
+        if (creature.frozen)
+          el.insertAdjacentHTML("beforeend", `<div class="sleep-tag">❄ FROZEN</div>`);
         if (creature.exhausted) el.classList.add("exhausted");
         else if (!creature.ready) {
           el.classList.add("summoning");
@@ -109,6 +117,9 @@ function renderLanes(state, ui) {
             && state.heroes.player.energy >= def.cost) slot.classList.add("drop-ok");
         if (def.kind === "spell" && canCastSpell(state, "player", selected, lane)) {
           const targetSide = def.effect === "buff-lane" ? "player" : "enemy";
+          if (["heal-draw","damage-all-enemy","burn-draw","draw-two","heal-court","buff-all"]
+              .includes(def.effect)) { /* no lane target */ }
+          else
           if (side === targetSide) slot.classList.add("target-ok");
         }
       }
@@ -132,7 +143,7 @@ function renderHands(state, ui) {
   const label = document.createElement("div");
   label.style.cssText = "align-self:center;margin-left:16px;font-weight:900;letter-spacing:1.5px;" +
     "color:#d9c2ff;font-size:13px;text-shadow:0 2px 6px #000";
-  label.textContent = `WARDEN'S HAND · ${enemyCount}`;
+  label.textContent = `RIVAL'S HAND · ${enemyCount}`;
   enemyHost.appendChild(label);
 
   const host = $("player-hand");
@@ -164,6 +175,8 @@ export function renderAll(state, ui) {
   $("kindle-btn").disabled = state.turn !== "player" || ui.busy || state.heroes.player.kindled
     || state.heroes.player.hand.length === 0 || !!state.winner;
   $("kindle-btn").classList.toggle("armed", !!ui.kindleMode);
+  $("mulligan-btn").disabled = state.turn !== "player" || ui.busy || !!state.winner
+    || state.round !== 1 || state.mulliganUsed;
 }
 export function slotElement(side, lane) {
   return document.querySelector(`.slot[data-side="${side}"][data-lane="${lane}"]`);
@@ -193,6 +206,7 @@ export function showBanner(text, ms = 1150) {
   bannerTimer = setTimeout(() => banner.classList.add("hidden"), ms);
 }
 export function showScreen(name) {
-  for (const id of ["title-screen", "table-screen", "end-screen"])
+  for (const id of ["title-screen", "table-screen", "end-screen",
+                    "boon-screen", "collection-screen"])
     $(id).classList.toggle("hidden", id !== name);
 }
